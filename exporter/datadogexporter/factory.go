@@ -99,7 +99,11 @@ func (f *factory) AttributesTranslator(set component.TelemetrySettings) (*attrib
 // Reporter builds and returns an *inframetadata.Reporter.
 func (f *factory) Reporter(params exporter.Settings, pcfg hostmetadata.PusherConfig) (*inframetadata.Reporter, error) {
 	f.onceReporter.Do(func() {
-		pusher := hostmetadata.NewPusher(params, pcfg)
+		pusher, err := hostmetadata.NewPusher(params, pcfg)
+		if err != nil {
+			f.reporterErr = err
+			return
+		}
 		f.reporter, f.reporterErr = inframetadata.NewReporter(params.Logger, pusher, pcfg.ReporterPeriod)
 		if f.reporterErr == nil {
 			go func() {
@@ -323,11 +327,16 @@ func (f *factory) createMetricsExporter(
 		}
 	case isMetricExportSerializerEnabled():
 		errchan := make(chan error)
-		apiClient := clientutil.CreateAPIClient(
+		apiClient, clientErr := clientutil.CreateAPIClient(
 			set.BuildInfo,
 			cfg.Metrics.Endpoint,
 			cfg.ClientConfig,
 		)
+		if clientErr != nil {
+			cancel()  // first cancel context
+			wg.Wait() // then wait for shutdown
+			return nil, clientErr
+		}
 		go func() { errchan <- clientutil.ValidateAPIKey(ctx, string(cfg.API.Key), set.Logger, apiClient) }()
 		if cfg.API.FailOnInvalidKey {
 			err = <-errchan

@@ -194,7 +194,8 @@ func TestSubmitLogs(t *testing.T) {
 			clientConfig.ForceAttemptHTTP2 = false
 			clientConfig.Timeout = time.Second * 10
 			clientConfig.TLS = configtls.ClientConfig{InsecureSkipVerify: true}
-			s := NewSender(server.URL, logger, clientConfig, true, "")
+			s, err := NewSender(server.URL, logger, clientConfig, true, "")
+			require.NoError(t, err)
 			require.NoError(t, s.SubmitLogs(t.Context(), tt.payload))
 			assert.Equal(t, calls, tt.numRequests)
 		})

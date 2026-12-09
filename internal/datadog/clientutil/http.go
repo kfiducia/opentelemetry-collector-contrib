@@ -4,6 +4,7 @@
 package clientutil // import "github.com/open-telemetry/opentelemetry-collector-contrib/internal/datadog/clientutil"
 
 import (
+	"context"
 	"crypto/tls"
 	"fmt"
 	"net"
@@ -31,15 +32,29 @@ var (
 )
 
 // NewHTTPClient returns a http.Client configured with a subset of the confighttp.ClientConfig options.
-func NewHTTPClient(hcs confighttp.ClientConfig) *http.Client {
+func NewHTTPClient(hcs confighttp.ClientConfig) (*http.Client, error) {
+	transport, err := NewHTTPTransport(hcs)
+	if err != nil {
+		return nil, err
+	}
 	return &http.Client{
 		Timeout:   hcs.Timeout,
-		Transport: NewHTTPTransport(hcs),
-	}
+		Transport: transport,
+	}, nil
 }
 
 // NewHTTPTransport returns a http.Transport configured with a subset of the confighttp.ClientConfig options.
-func NewHTTPTransport(hcs confighttp.ClientConfig) *http.Transport {
+// All of the TLS settings (tls::*) are honored.
+func NewHTTPTransport(hcs confighttp.ClientConfig) (*http.Transport, error) {
+	tlsConfig, err := hcs.TLS.LoadTLSConfig(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	if tlsConfig == nil {
+		// LoadTLSConfig returns nil when tls::insecure is set and no CA is configured.
+		// Datadog endpoints are HTTPS, so keep using TLS and only honor tls::insecure_skip_verify.
+		tlsConfig = &tls.Config{InsecureSkipVerify: hcs.TLS.InsecureSkipVerify}
+	}
 	// If the ProxyURL field in the configuration is set, the HTTP client will use the proxy.
 	// Otherwise, the HTTP client will use the system's proxy settings.
 	httpProxy := http.ProxyFromEnvironment
@@ -64,7 +79,7 @@ func NewHTTPTransport(hcs confighttp.ClientConfig) *http.Transport {
 		ExpectContinueTimeout: 1 * time.Second,
 		// Not supported by intake
 		ForceAttemptHTTP2: false,
-		TLSClientConfig:   &tls.Config{InsecureSkipVerify: hcs.TLS.InsecureSkipVerify},
+		TLSClientConfig:   tlsConfig,
 		DisableKeepAlives: !hcs.Keepalive.HasValue(),
 	}
 	if hcs.ReadBufferSize > 0 {
@@ -82,7 +97,7 @@ func NewHTTPTransport(hcs confighttp.ClientConfig) *http.Transport {
 		transport.IdleConnTimeout = hcs.Keepalive.Get().IdleConnTimeout
 	}
 
-	return &transport
+	return &transport, nil
 }
 
 // SetExtraHeaders appends a header map to HTTP headers.

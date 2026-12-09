@@ -173,13 +173,17 @@ func (p *pusher) Push(_ context.Context, hm payload.HostMetadata) error {
 var _ inframetadata.Pusher = (*pusher)(nil)
 
 // NewPusher creates a new inframetadata.Pusher that pushes metadata payloads
-func NewPusher(params exporter.Settings, pcfg PusherConfig) inframetadata.Pusher {
+func NewPusher(params exporter.Settings, pcfg PusherConfig) (inframetadata.Pusher, error) {
+	httpClient, err := clientutil.NewHTTPClient(pcfg.ClientConfig)
+	if err != nil {
+		return nil, err
+	}
 	return &pusher{
 		params:     params,
 		pcfg:       pcfg,
 		retrier:    clientutil.NewRetrier(params.Logger, pcfg.RetrySettings, scrub.NewScrubber()),
-		httpClient: clientutil.NewHTTPClient(pcfg.ClientConfig),
-	}
+		httpClient: httpClient,
+	}, nil
 }
 
 // deepCopyHostMetadata creates a deep copy of the host metadata payload to avoid

@@ -77,12 +77,15 @@ func newTracesExporter(
 		gatewayUsage:     gatewayUsage,
 	}
 	// client to send running metric to the backend & perform API key validation
-	errchan := make(chan error)
-	apiClient := clientutil.CreateAPIClient(
+	apiClient, err := clientutil.CreateAPIClient(
 		params.BuildInfo,
 		cfg.Metrics.Endpoint,
 		cfg.ClientConfig,
 	)
+	if err != nil {
+		return nil, err
+	}
+	errchan := make(chan error)
 	go func() { errchan <- clientutil.ValidateAPIKey(ctx, string(cfg.API.Key), params.Logger, apiClient) }()
 	exp.metricsAPI = datadogV2.NewMetricsApi(apiClient)
 	if cfg.API.FailOnInvalidKey {
@@ -208,8 +211,12 @@ func newTraceAgentConfig(ctx context.Context, params exporter.Settings, cfg *dat
 	acfg.MaxSenderRetries = 4
 	if metadata.ExporterDatadogexporterTraceExportUseCustomHTTPClientFeatureGate.IsEnabled() {
 		params.Logger.Info("Experimental feature: datadog exporter trace export uses a custom HTTP transport from the exporter HTTP configs")
+		transport, err := clientutil.NewHTTPTransport(cfg.ClientConfig)
+		if err != nil {
+			return nil, err
+		}
 		acfg.HTTPTransportFunc = func() *http.Transport {
-			return clientutil.NewHTTPTransport(cfg.ClientConfig)
+			return transport.Clone()
 		}
 	}
 	if !featuregates.OperationAndResourceNameV2FeatureGate.IsEnabled() {
