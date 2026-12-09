@@ -110,12 +110,15 @@ func newMetricsExporter(
 		metadataReporter: metadataReporter,
 		gatewayUsage:     gatewayUsage,
 	}
-	errchan := make(chan error)
-	apiClient := clientutil.CreateAPIClient(
+	apiClient, err := clientutil.CreateAPIClient(
 		params.BuildInfo,
 		cfg.Metrics.Endpoint,
 		cfg.ClientConfig,
 	)
+	if err != nil {
+		return nil, err
+	}
+	errchan := make(chan error)
 	go func() { errchan <- clientutil.ValidateAPIKey(ctx, string(cfg.API.Key), params.Logger, apiClient) }()
 	exporter.metricsAPI = datadogV2.NewMetricsApi(apiClient)
 	if cfg.API.FailOnInvalidKey {

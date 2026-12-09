@@ -214,12 +214,15 @@ func newDataDogReceiver(ctx context.Context, config *Config, params receiver.Set
 			Rewrite: createIntakeReverseProxyRewrite(datadogSite, string(config.Intake.Proxy.API.Key)),
 		}
 		if config.Intake.Proxy.API.FailOnInvalidKey {
-			apiClient := clientutil.CreateAPIClient(
+			apiClient, err := clientutil.CreateAPIClient(
 				params.BuildInfo,
 				fmt.Sprintf("https://api.%s", datadogSite),
 				confighttp.NewDefaultClientConfig(),
 			)
-			err := clientutil.ValidateAPIKey(ctx, string(config.Intake.Proxy.API.Key), params.Logger, apiClient)
+			if err != nil {
+				return nil, err
+			}
+			err = clientutil.ValidateAPIKey(ctx, string(config.Intake.Proxy.API.Key), params.Logger, apiClient)
 			if err != nil {
 				return nil, err
 			}

@@ -204,8 +204,9 @@ func TestPushMetadata(t *testing.T) {
 	defer ts.Close()
 	pcfg.MetricsEndpoint = ts.URL
 
-	pusher := NewPusher(mockExporterCreateSettings, pcfg)
-	err := pusher.Push(t.Context(), mockMetadata)
+	pusher, err := NewPusher(mockExporterCreateSettings, pcfg)
+	require.NoError(t, err)
+	err = pusher.Push(t.Context(), mockMetadata)
 	require.NoError(t, err)
 }
 
@@ -220,8 +221,9 @@ func TestFailPushMetadata(t *testing.T) {
 	defer ts.Close()
 	pcfg.MetricsEndpoint = ts.URL
 
-	pusher := NewPusher(mockExporterCreateSettings, pcfg)
-	err := pusher.Push(t.Context(), mockMetadata)
+	pusher, err := NewPusher(mockExporterCreateSettings, pcfg)
+	require.NoError(t, err)
+	err = pusher.Push(t.Context(), mockMetadata)
 	require.Error(t, err)
 }
 
@@ -246,7 +248,8 @@ func TestPusher(t *testing.T) {
 	defer server.Close()
 	pcfg.MetricsEndpoint = server.URL
 
-	pusher := NewPusher(mockExporterCreateSettings, pcfg)
+	pusher, err := NewPusher(mockExporterCreateSettings, pcfg)
+	require.NoError(t, err)
 	reporter, err := inframetadata.NewReporter(zap.NewNop(), pusher, 1*time.Second)
 	require.NoError(t, err)
 

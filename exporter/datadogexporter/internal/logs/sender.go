@@ -27,7 +27,11 @@ type Sender struct {
 const logsV2 = "v2.LogsApi.SubmitLog"
 
 // NewSender creates a new Sender
-func NewSender(endpoint string, logger *zap.Logger, hcs confighttp.ClientConfig, verbose bool, apiKey string) *Sender {
+func NewSender(endpoint string, logger *zap.Logger, hcs confighttp.ClientConfig, verbose bool, apiKey string) (*Sender, error) {
+	httpClient, err := clientutil.NewHTTPClient(hcs)
+	if err != nil {
+		return nil, err
+	}
 	cfg := datadog.NewConfiguration()
 	logger.Info("Logs sender initialized", zap.String("endpoint", endpoint))
 	cfg.OperationServers[logsV2] = datadog.ServerConfigurations{
@@ -35,14 +39,14 @@ func NewSender(endpoint string, logger *zap.Logger, hcs confighttp.ClientConfig,
 			URL: endpoint,
 		},
 	}
-	cfg.HTTPClient = clientutil.NewHTTPClient(hcs)
+	cfg.HTTPClient = httpClient
 	cfg.AddDefaultHeader("DD-API-KEY", apiKey)
 	apiClient := datadog.NewAPIClient(cfg)
 	return &Sender{
 		api:     datadogV2.NewLogsApi(apiClient),
 		logger:  logger,
 		verbose: verbose,
-	}
+	}, nil
 }
 
 // SubmitLogs submits the logs contained in payload to the Datadog intake

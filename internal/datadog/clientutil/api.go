@@ -20,10 +20,14 @@ import (
 var GZipSubmitMetricsOptionalParameters = datadogV2.NewSubmitMetricsOptionalParameters().WithContentEncoding(datadogV2.METRICCONTENTENCODING_GZIP)
 
 // CreateAPIClient creates a new Datadog API client
-func CreateAPIClient(buildInfo component.BuildInfo, endpoint string, hcs confighttp.ClientConfig) *datadog.APIClient {
+func CreateAPIClient(buildInfo component.BuildInfo, endpoint string, hcs confighttp.ClientConfig) (*datadog.APIClient, error) {
+	httpClient, err := NewHTTPClient(hcs)
+	if err != nil {
+		return nil, err
+	}
 	configuration := datadog.NewConfiguration()
 	configuration.UserAgent = UserAgent(buildInfo)
-	configuration.HTTPClient = NewHTTPClient(hcs)
+	configuration.HTTPClient = httpClient
 	configuration.Compress = true
 	configuration.Servers = datadog.ServerConfigurations{
 		{
@@ -32,7 +36,7 @@ func CreateAPIClient(buildInfo component.BuildInfo, endpoint string, hcs configh
 			Variables:   map[string]datadog.ServerVariable{"site": {DefaultValue: endpoint}},
 		},
 	}
-	return datadog.NewAPIClient(configuration)
+	return datadog.NewAPIClient(configuration), nil
 }
 
 // ValidateAPIKey checks if the API key (not the APP key) is valid
