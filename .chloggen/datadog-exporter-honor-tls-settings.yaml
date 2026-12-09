@@ -7,10 +7,11 @@ change_type: bug_fix
 component: exporter/datadog
 
 # A brief description of the change.  Surround your text with quotes ("") if it needs to start with a backtick (`).
-note: Honor all `tls` settings on the exporter's HTTP clients instead of only `tls::insecure_skip_verify`.
+note: Honor all `tls` settings on the exporter's own HTTP clients (API key validation, host metadata, native metrics client, and traces with the `exporter.datadogexporter.TraceExportUseCustomHTTPClient` gate) instead of only `tls::insecure_skip_verify`.
 
 # Mandatory: One or more tracking issues related to the change. You can use the PR number here if no issue exists.
-# TODO: replace 0 with the tracking issue or PR number before opening the PR.
+# TODO: file a tracking issue first (AGENTS.md asks for the approach to be agreed on an issue),
+# then replace 0 with its number before opening the PR.
 issues: [0]
 
 # (Optional) One or more lines of additional information to render under the primary note.
@@ -19,6 +20,11 @@ issues: [0]
 subtext: |
   `min_version`, `max_version`, `cipher_suites`, `curve_preferences`, `ca_file`, `cert_file`, `key_file` and `server_name`
   were ignored. An invalid `tls` setting now makes the exporter fail to start.
+  This covers API key validation, host metadata, metrics sent by the native metrics client
+  (when the `exporter.datadogexporter.metricexportserializerclient` gate is disabled), and traces and APM stats
+  when the alpha `exporter.datadogexporter.TraceExportUseCustomHTTPClient` gate is enabled.
+  Metrics sent through the default serializer, logs, and traces on the default path use transports from
+  datadog-agent and are not affected.
 
 # If your change doesn't affect end users or the exported elements of any package,
 # you should instead start your pull request title with [chore] or use the "Skip Changelog" label.
